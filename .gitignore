@@ -1,6 +1,3 @@
-etc/unzipped-beatmap
-notebooks/
-
 build/
 dist/
 *.egg
@@ -20,5 +17,4 @@ output/
 .ipynb_checkpoints/*
 *.ipynb
 
-data/*
-venv/*
+.venv/
