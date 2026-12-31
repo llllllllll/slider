@@ -9,12 +9,11 @@ try:  # SciPy >= 0.19
 except ImportError:
     from scipy.misc import comb
 
-from .abc import ABCMeta, abstractmethod
 from .position import Position
 from .utils import lazyval
 
 
-class Curve(metaclass=ABCMeta):
+class Curve:
     """Curves are functions that define the path that a slider takes from start
     to stop.
 
@@ -56,7 +55,6 @@ class Curve(metaclass=ABCMeta):
 
         raise ValueError(f"unknown curve kind: {kind!r}")
 
-    @abstractmethod
     def __call__(self, t):
         """Compute the position of the curve at time ``t``.
 

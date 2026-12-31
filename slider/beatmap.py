@@ -9,7 +9,6 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from .abc import abstractmethod
 from .curve import Curve
 from .game_mode import GameMode
 from .mod import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
@@ -466,7 +465,6 @@ class HitObject:
         combo_skip = (type_ & 0b01110000) >> 4
         return parse(Position(x, y), time, hitsound, new_combo, combo_skip, rest)
 
-    @abstractmethod
     def pack(self):
         """The string representing this hit element used in .osu file,
         without trailing ``\\n``.
