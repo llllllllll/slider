@@ -3,6 +3,7 @@ import datetime
 import lzma
 import os
 from enum import unique
+from functools import cached_property
 
 from .beatmap import Circle, Slider, Spinner
 from .bit_enum import BitEnum
@@ -16,7 +17,6 @@ from .utils import (
     consume_int,
     consume_short,
     consume_string,
-    lazyval,
     orange,
 )
 
@@ -421,7 +421,7 @@ class Replay:
         self.actions = actions
         self.beatmap = beatmap
 
-    @lazyval
+    @cached_property
     def accuracy(self):
         """The accuracy achieved in the replay in the range [0, 1]."""
         if self.mode != GameMode.standard:
@@ -436,7 +436,7 @@ class Replay:
             self.count_miss,
         )
 
-    @lazyval
+    @cached_property
     def failed(self):
         """Did the user fail this attempt?"""
         for _, value in self.life_bar_graph:
@@ -668,7 +668,7 @@ class Replay:
             **mod_kwargs,
         )
 
-    @lazyval
+    @cached_property
     def hits(self):
         """Dictionary containing beatmap's hit objects sorted into
         300s, 100s, 50s, misses, slider_breaks as they were hit in the replay

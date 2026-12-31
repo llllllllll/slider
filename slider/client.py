@@ -1,11 +1,12 @@
 import datetime
 from enum import IntEnum, unique
+from functools import cached_property
 
 import requests
 
 from .game_mode import GameMode
 from .mod import Mod
-from .utils import accuracy, lazyval
+from .utils import accuracy
 
 
 @unique
@@ -408,7 +409,7 @@ class HighScore:
 
     beatmap = _beatmap
 
-    @lazyval
+    @cached_property
     def user(self):
         return self._client.user(user_id=self.user_id)
 

@@ -1,5 +1,6 @@
 import bisect
 import math
+from functools import cached_property
 from itertools import accumulate, chain
 
 import numpy as np
@@ -10,7 +11,6 @@ except ImportError:
     from scipy.misc import comb
 
 from .position import Position
-from .utils import lazyval
 
 
 class Curve:
@@ -101,7 +101,7 @@ class Curve:
             )
         )
 
-    @lazyval
+    @cached_property
     def hard_rock(self):
         """This curve when played with hard rock."""
         return type(self)(
@@ -157,7 +157,7 @@ class Bezier(Curve):
             axis=-1,
         )
 
-    @lazyval
+    @cached_property
     def length(self):
         """Approximates length as piecewise linear function."""
         # NOTE: if the error is high, try increasing the samples
@@ -181,7 +181,7 @@ class _MetaCurveMixin:
     of curves.
     """
 
-    @lazyval
+    @cached_property
     def _ts(self):
         lengths = [c.length for c in self._curves]
         length = sum(lengths)

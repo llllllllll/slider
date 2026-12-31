@@ -3,7 +3,7 @@ import operator as op
 import re
 from datetime import timedelta
 from enum import IntEnum, unique
-from functools import partial
+from functools import cached_property, partial
 from itertools import chain, cycle, islice
 from zipfile import ZipFile
 
@@ -15,7 +15,6 @@ from .mod import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
 from .position import Point, Position, distance
 from .utils import (
     accuracy as calculate_accuracy,
-    lazyval,
     memoize,
     no_default,
     orange,
@@ -680,7 +679,7 @@ class Beatmap:
 
         return hit_objects
 
-    @lazyval
+    @cached_property
     def _hit_object_times(self):
         """a (sorted) list of hitobject time's, so they can be searched with
         ``np.searchsorted``
@@ -736,7 +735,7 @@ class Beatmap:
             return hitobj1
         return hitobj2
 
-    @lazyval
+    @cached_property
     def max_combo(self):
         """The highest combo that can be achieved on this beatmap."""
         max_combo = 0

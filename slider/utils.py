@@ -2,28 +2,6 @@ import datetime
 from functools import lru_cache
 
 
-class lazyval:
-    """Decorator to lazily compute and cache a value."""
-
-    def __init__(self, fget):
-        self._fget = fget
-        self._name = None
-
-    def __set_name__(self, owner, name):
-        self._name = name
-
-    def __get__(self, instance, owner):
-        if instance is None:
-            return self
-
-        value = self._fget(instance)
-        vars(instance)[self._name] = value
-        return value
-
-    def __set__(self, instance, value):
-        vars(instance)[self._name] = value
-
-
 class no_default:
     """Sentinel type; this should not be instantiated.
 

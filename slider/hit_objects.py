@@ -3,7 +3,7 @@ import operator as op
 import re
 from datetime import timedelta
 from enum import IntEnum, unique
-from functools import partial
+from functools import cached_property, partial
 from itertools import chain, cycle, islice
 from zipfile import ZipFile
 
@@ -15,7 +15,6 @@ from .mod import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
 from .position import Point, Position, distance
 from .utils import (
     accuracy as calculate_accuracy,
-    lazyval,
     memoize,
     no_default,
     orange,
@@ -80,7 +79,7 @@ class TimingPoint:
         self.parent = parent
         self.kiai_mode = kiai_mode
 
-    @lazyval
+    @cached_property
     def half_time(self):
         """The ``TimingPoint`` as it would appear with
         :data:`~slider.mod.Mod.half_time` enabled.
@@ -111,7 +110,7 @@ class TimingPoint:
             self.kiai_mode,
         )
 
-    @lazyval
+    @cached_property
     def bpm(self):
         """The bpm of this timing point.
 
@@ -337,7 +336,7 @@ class HitObject:
         bits |= self.combo_skip << 4
         return bits
 
-    @lazyval
+    @cached_property
     def half_time(self):
         """The ``HitObject`` as it would appear with
         :data:`~slider.mod.Mod.half_time` enabled.
@@ -349,7 +348,7 @@ class HitObject:
         obj.ht_enabled = True
         return obj
 
-    @lazyval
+    @cached_property
     def double_time(self):
         """The ``HitObject`` as it would appear with
         :data:`~slider.mod.Mod.double_time` enabled.
@@ -361,7 +360,7 @@ class HitObject:
         obj.dt_enabled = True
         return obj
 
-    @lazyval
+    @cached_property
     def hard_rock(self):
         """The ``HitObject`` as it would appear with
         :data:`~slider.mod.Mod.hard_rock` enabled.
@@ -698,7 +697,7 @@ class Slider(HitObject):
         self.edge_sounds = edge_sounds
         self.edge_additions = edge_additions
 
-    @lazyval
+    @cached_property
     def tick_points(self):
         """The position and time of each slider tick."""
         repeat = self.repeat
@@ -739,7 +738,7 @@ class Slider(HitObject):
             ),
         )
 
-    @lazyval
+    @cached_property
     def true_tick_points(self):
         """The position and time of each slider tick. This accounts for
         the legacy last tick offset.
@@ -765,7 +764,7 @@ class Slider(HitObject):
 
         return tick_points
 
-    @lazyval
+    @cached_property
     def hard_rock(self):
         """The ``HitObject`` as it would appear with
         :data:`~slider.mod.Mod.hard_rock` enabled.
