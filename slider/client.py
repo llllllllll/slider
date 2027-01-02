@@ -5,7 +5,7 @@ from functools import cached_property
 import requests
 
 from .game_mode import GameMode
-from .mod import Mod
+from .mods import Mods
 from .utils import accuracy
 
 
@@ -352,7 +352,7 @@ class HighScore:
         The number of geki in the high score.
     perfect : bool
         Did the user fc the map?
-    mods : set[Mod]
+    mods : Mods
         The mods used.
     user_id : int
         The id of the user who earned this high score.
@@ -821,7 +821,7 @@ class Client:
         "count_katu": int,
         "count_geki": int,
         "perfect": lambda m: bool(int(m)),
-        "mods": lambda m: {v for v in Mod.unpack(int(m)).values() if v},
+        "mods": lambda m: Mods(int(m)),
         "user_id": int,
         "date": _parse_date,
         "rank": _identity,

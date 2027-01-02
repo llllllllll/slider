@@ -11,7 +11,7 @@ from functools import cached_property
 from .beatmap import Beatmap, Circle, Slider, Spinner
 from .bit_enum import BitEnum
 from .game_mode import GameMode
-from .mod import Mod, circle_radius, od_to_ms
+from .mods import Mods, circle_radius, od_to_ms
 from .position import Position
 from .utils import (
     accuracy,
@@ -272,7 +272,7 @@ class Replay:
         The largest combo achieved in this replay.
     full_combo : bool
         Did the player earn a max combo in this replay?
-    mods : set[Mod]
+    mods : Mods
         The mods enabled for this play.
     life_bar_graph : list[tuple[timedelta, float]]
         A list of time points paired with the value of the life bar at that
@@ -294,7 +294,7 @@ class Replay:
     score: int
     max_combo: int
     full_combo: bool
-    mods: set[Mod]
+    mods: Mods
     life_bar_graph: list[tuple[datetime.timedelta, float]] = field(repr=False)
     timestamp: datetime.datetime
     actions: list[Action]= field(repr=False)
@@ -505,7 +505,7 @@ class Replay:
         score = consume_int(buffer)
         max_combo = consume_short(buffer)
         full_combo = bool(consume_byte(buffer))
-        mod_mask = consume_int(buffer)
+        mods = Mods(consume_int(buffer))
         life_bar_graph = _consume_life_bar_graph(buffer)
         timestamp = consume_datetime(buffer)
         actions = _consume_actions(buffer)
@@ -532,7 +532,7 @@ class Replay:
             score=score,
             max_combo=max_combo,
             full_combo=full_combo,
-            mods={mod for mod in Mod if mod_mask & mod},
+            mods=mods,
             life_bar_graph=life_bar_graph,
             timestamp=timestamp,
             actions=actions,
@@ -560,8 +560,8 @@ class Replay:
             "misses": [],
             "slider_breaks": [],
         }
-        easy = Mod.easy in self.mods
-        hard_rock = Mod.hard_rock in self.mods
+        easy = Mods.easy in self.mods
+        hard_rock = Mods.hard_rock in self.mods
         hw = od_to_ms(beatmap.od(easy=easy, hard_rock=hard_rock))
         rad = circle_radius(beatmap.cs(easy=easy, hard_rock=hard_rock))
         hit_50_threshold = datetime.timedelta(milliseconds=hw.hit_50)

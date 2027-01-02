@@ -11,7 +11,7 @@ import numpy as np
 
 from .curve import Curve
 from .game_mode import GameMode
-from .mod import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
+from .mods import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
 from .position import Point, Position, distance
 from .utils import (
     accuracy as calculate_accuracy,

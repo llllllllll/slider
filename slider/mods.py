@@ -1,11 +1,10 @@
 from collections import namedtuple
+from enum import IntFlag
 
-from .bit_enum import BitEnum
+class Mods(IntFlag):
+    """osu! mods flags."""
 
-
-class Mod(BitEnum):
-    """The mods in osu!"""
-
+    none = 0
     no_fail = 1
     easy = 1 << 1
     no_video = 1 << 2  # not a mod anymore
@@ -50,7 +49,7 @@ class Mod(BitEnum):
 
         Returns
         -------
-        mod_mask : int
+        mod_mask : Mods
             The mod mask.
         """
         if len(cs) % 2 != 0:
@@ -68,7 +67,7 @@ class Mod(BitEnum):
             "nf": cls.no_fail,
         }
 
-        mod = 0
+        mod = cls.none
         for n in range(0, len(cs), 2):
             try:
                 mod |= mapping[cs[n : n + 2]]
@@ -95,7 +94,7 @@ def ar_to_ms(ar):
 
     See Also
     --------
-    :func:`slider.mod.ms_to_ar`
+    :func:`slider.mods.ms_to_ar`
     """
     # NOTE: The formula for ar_to_ms is different for ar >= 5 and ar < 5
     # see: https://osu.ppy.sh/wiki/Song_Setup#Approach_Rate
@@ -121,7 +120,7 @@ def ms_to_ar(ms):
 
     See Also
     --------
-    :func:`slider.mod.ar_to_ms`
+    :func:`slider.mods.ar_to_ms`
     """
     # NOTE: The formula for ar_to_ms is different for ar >= 5 and ar < 5
     # see: https://osu.ppy.sh/wiki/Song_Setup#Approach_Rate
@@ -209,7 +208,7 @@ def od_to_ms_300(od):
 
     See Also
     --------
-    :func:`slider.mod.ms_300_to_od`
+    :func:`slider.mods.ms_300_to_od`
     """
     return 79.5 - 6 * od
 
@@ -229,6 +228,6 @@ def ms_300_to_od(ms):
 
     See Also
     --------
-    :func:`slider.mod.od_to_ms_300`
+    :func:`slider.mods.od_to_ms_300`
     """
     return (ms - 79.5) / -6

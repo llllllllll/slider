@@ -11,7 +11,7 @@ import numpy as np
 
 from .curve import Curve
 from .game_mode import GameMode
-from .mod import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
+from .mods import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
 from .position import Point, Position, distance
 from .utils import (
     accuracy as calculate_accuracy,
@@ -82,7 +82,7 @@ class TimingPoint:
     @cached_property
     def half_time(self):
         """The ``TimingPoint`` as it would appear with
-        :data:`~slider.mod.Mod.half_time` enabled.
+        :data:`~slider.mods.Mods.half_time` enabled.
         """
         return type(self)(
             4 * self.offset / 3,
@@ -97,7 +97,7 @@ class TimingPoint:
 
     def double_time(self):
         """The ``TimingPoint`` as it would appear with
-        :data:`~slider.mod.Mod.double_time` enabled.
+        :data:`~slider.mods.Mods.double_time` enabled.
         """
         return type(self)(
             2 * self.offset / 3,
@@ -339,7 +339,7 @@ class HitObject:
     @cached_property
     def half_time(self):
         """The ``HitObject`` as it would appear with
-        :data:`~slider.mod.Mod.half_time` enabled.
+        :data:`~slider.mods.Mods.half_time` enabled.
         """
         if self.ht_enabled:
             return self
@@ -351,7 +351,7 @@ class HitObject:
     @cached_property
     def double_time(self):
         """The ``HitObject`` as it would appear with
-        :data:`~slider.mod.Mod.double_time` enabled.
+        :data:`~slider.mods.Mods.double_time` enabled.
         """
         if self.dt_enabled:
             return self
@@ -363,7 +363,7 @@ class HitObject:
     @cached_property
     def hard_rock(self):
         """The ``HitObject`` as it would appear with
-        :data:`~slider.mod.Mod.hard_rock` enabled.
+        :data:`~slider.mods.Mods.hard_rock` enabled.
         """
         if self.hr_enabled:
             return self
@@ -767,7 +767,7 @@ class Slider(HitObject):
     @cached_property
     def hard_rock(self):
         """The ``HitObject`` as it would appear with
-        :data:`~slider.mod.Mod.hard_rock` enabled.
+        :data:`~slider.mods.Mods.hard_rock` enabled.
         """
         if self.hr_enabled:
             return self

@@ -3,7 +3,7 @@ from .client import Client
 from .collection import CollectionDB
 from .game_mode import GameMode
 from .library import Library
-from .mod import Mod
+from .mods import Mods
 from .position import Position
 from .replay import HitCounts, Replay
 
@@ -15,7 +15,7 @@ __all__ = [
     "Client",
     "GameMode",
     "Library",
-    "Mod",
+    "Mods",
     "Position",
     "Replay",
     "HitCounts",

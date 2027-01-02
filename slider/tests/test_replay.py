@@ -1,5 +1,5 @@
 from datetime import datetime
-from slider import GameMode, HitCounts, Mod, Replay
+from slider import GameMode, HitCounts, Mods, Replay
 from pathlib import Path
 
 DATA = Path(__file__).parent / "data"
@@ -17,6 +17,6 @@ def test_replay():
     assert r.score == 132408001
     assert r.max_combo == 2385
     assert r.full_combo == True
-    assert r.mods == {Mod.hidden, Mod.hard_rock}
+    assert r.mods == (Mods.hidden | Mods.hard_rock)
     assert r.timestamp == datetime(2016, 9, 20, 1, 51, 49)
     assert r.beatmap == None

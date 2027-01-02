@@ -92,15 +92,15 @@ Game Modes
 Mods
 ----
 
-.. autoclass:: slider.mod.Mod
+.. autoclass:: slider.mods.Mods
    :members:
    :undoc-members:
 
-.. autofunction:: slider.mod.ar_to_ms
+.. autofunction:: slider.mods.ar_to_ms
 
-.. autofunction:: slider.mod.ms_to_ar
+.. autofunction:: slider.mods.ms_to_ar
 
-.. autofunction:: slider.mod.circle_radius
+.. autofunction:: slider.mods.circle_radius
 
 Utilities
 ---------
