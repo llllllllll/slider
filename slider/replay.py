@@ -1,11 +1,14 @@
+from __future__ import annotations
+
 import bisect
 import datetime
 import lzma
 import os
+from dataclasses import dataclass
 from enum import unique
 from functools import cached_property
 
-from .beatmap import Circle, Slider, Spinner
+from .beatmap import Beatmap, Circle, Slider, Spinner
 from .bit_enum import BitEnum
 from .game_mode import GameMode
 from .mod import Mod, circle_radius, od_to_ms
@@ -213,21 +216,12 @@ def _process_slider(obj, rdata, head_hit, rad, scores):
         scores["300s"].append(obj)
 
 
-class Replay:
-    """An osu! replay.
+@dataclass(frozen=True)
+class HitCounts:
+    """Hit counts in replay file order.
 
     Parameters
     ----------
-    mode : GameMode
-        The game mode.
-    version : int
-        The version of osu! used to create this replay.
-    beatmap_md5 : str
-        The md5 hash of the beatmap played in this replay.
-    player_name : str
-        The name of the player who recorded this replay.
-    replay_md5 : str
-        The md5 hash of part of the data in this replay.
     count_300 : int
         The number of 300's hit in the replay.
     count_100 : int
@@ -243,6 +237,34 @@ class Replay:
         result in a geki instead of a katu.
     count_miss : int
         The number of misses in the replay.
+    """
+
+    count_300: int
+    count_100: int
+    count_50: int
+    count_geki: int
+    count_katu: int
+    count_miss: int
+
+
+@dataclass(eq=False, repr=False)
+class Replay:
+    """An osu! replay.
+
+    Parameters
+    ----------
+    mode : GameMode
+        The game mode.
+    version : int
+        The version of osu! used to create this replay.
+    beatmap_md5 : str
+        The md5 hash of the beatmap played in this replay.
+    player_name : str
+        The name of the player who recorded this replay.
+    replay_md5 : str
+        The md5 hash of part of the data in this replay.
+    hit_counts : HitCounts
+        The six hit counts recorded in the replay.
     score : int
         The score earned in this replay. This is the normal score, not
         performance points.
@@ -250,67 +272,9 @@ class Replay:
         The largest combo achieved in this replay.
     full_combo : bool
         Did the player earn a max combo in this replay?
-    no_fail : bool
-        Was the no_fail mod used?
-    easy : bool
-        Was the easy mod used?
-    no_video : bool
-        Was the no_video mod used?
-    hidden : bool
-        Was the hidden mod used?
-    hard_rock : hard_rock
-        Was the hard_rock mod used?
-    sudden_death : bool
-        Was the sudden_death mod used?
-    double_time : bool
-        Was the double_time mod used?
-    relax : bool
-        Was the relax mod used?
-    half_time : bool
-        Was the half_time mod used?
-    nightcore : bool
-        Was the nightcore mod used?
-    flashlight : bool
-        Was the flashlight mod used?
-    autoplay : bool
-        Was the autoplay mod used?
-    spun_out : bool
-        Was the spun_out mod used?
-    auto_pilot : bool
-        Was the auto_pilot mod used?
-    perfect : bool
-        Was the perfect mod used?
-    key4 : bool
-        Was the key4 mod used?
-    key5 : bool
-        Was the key5 mod used?
-    key6 : bool
-        Was the key6 mod used?
-    key7 : bool
-        Was the key7 mod used?
-    key8 : bool
-        Was the key8 mod used?
-    fade_in : bool
-        Was the fade_in mod used?
-    random : bool
-        Was the random mod used?
-    cinema : bool
-        Was the cinema mod used?
-    target_practice : bool
-        Was the target_practice mod used?
-    key9 : bool
-        Was the key9 mod used?
-    coop : bool
-        Was the coop mod used?
-    key1 : bool
-        Was the key1 mod used?
-    key3 : bool
-        Was the key3 mod used?
-    key2 : bool
-        Was the key2 mod used?
-    scoreV2 : bool
-        Was the scoreV2 mod used?
-    life_bar_graph : list[timedelta, float]
+    mods : set[Mod]
+        The mods enabled for this play.
+    life_bar_graph : list[tuple[timedelta, float]]
         A list of time points paired with the value of the life bar at that
         time. These appear in sorted order. The values are in the range [0, 1].
     timestamp : datetime
@@ -321,105 +285,20 @@ class Replay:
         The beatmap played in this replay if known, otherwise None.
     """
 
-    def __init__(
-        self,
-        mode,
-        version,
-        beatmap_md5,
-        player_name,
-        replay_md5,
-        count_300,
-        count_100,
-        count_50,
-        count_geki,
-        count_katu,
-        count_miss,
-        score,
-        max_combo,
-        full_combo,
-        no_fail,
-        easy,
-        no_video,
-        hidden,
-        hard_rock,
-        sudden_death,
-        double_time,
-        relax,
-        half_time,
-        nightcore,
-        flashlight,
-        autoplay,
-        spun_out,
-        auto_pilot,
-        perfect,
-        key4,
-        key5,
-        key6,
-        key7,
-        key8,
-        fade_in,
-        random,
-        cinema,
-        target_practice,
-        key9,
-        coop,
-        key1,
-        key3,
-        key2,
-        scoreV2,
-        life_bar_graph,
-        timestamp,
-        actions,
-        beatmap,
-    ):
-        self.mode = mode
-        self.version = version
-        self.beatmap_md5 = beatmap_md5
-        self.player_name = player_name
-        self.replay_md5 = replay_md5
-        self.count_300 = count_300
-        self.count_100 = count_100
-        self.count_50 = count_50
-        self.count_geki = count_geki
-        self.count_katu = count_katu
-        self.count_miss = count_miss
-        self.score = score
-        self.max_combo = max_combo
-        self.full_combo = full_combo
-        self.no_fail = no_fail
-        self.easy = easy
-        self.no_video = no_video
-        self.hidden = hidden
-        self.hard_rock = hard_rock
-        self.sudden_death = sudden_death
-        self.double_time = double_time
-        self.relax = relax
-        self.half_time = half_time
-        self.nightcore = nightcore
-        self.flashlight = flashlight
-        self.autoplay = autoplay
-        self.spun_out = spun_out
-        self.auto_pilot = auto_pilot
-        self.perfect = perfect
-        self.key4 = key4
-        self.key5 = key5
-        self.key6 = key6
-        self.key7 = key7
-        self.key8 = key8
-        self.fade_in = fade_in
-        self.random = random
-        self.cinema = cinema
-        self.target_practice = target_practice
-        self.key9 = key9
-        self.coop = coop
-        self.key1 = key1
-        self.key3 = key3
-        self.key2 = key2
-        self.scoreV2 = scoreV2
-        self.life_bar_graph = life_bar_graph
-        self.timestamp = timestamp
-        self.actions = actions
-        self.beatmap = beatmap
+    mode: GameMode
+    version: int
+    beatmap_md5: str | None
+    player_name: str | None
+    replay_md5: str | None
+    hit_counts: HitCounts
+    score: int
+    max_combo: int
+    full_combo: bool
+    mods: set[Mod]
+    life_bar_graph: list[tuple[datetime.timedelta, float]]
+    timestamp: datetime.datetime
+    actions: list[Action]
+    beatmap: Beatmap | None
 
     @cached_property
     def accuracy(self):
@@ -430,10 +309,10 @@ class Replay:
             )
 
         return accuracy(
-            self.count_300,
-            self.count_100,
-            self.count_50,
-            self.count_miss,
+            self.hit_counts.count_300,
+            self.hit_counts.count_100,
+            self.hit_counts.count_50,
+            self.hit_counts.count_miss,
         )
 
     @cached_property
@@ -615,12 +494,14 @@ class Replay:
         beatmap_md5 = consume_string(buffer)
         player_name = consume_string(buffer)
         replay_md5 = consume_string(buffer)
-        count_300 = consume_short(buffer)
-        count_100 = consume_short(buffer)
-        count_50 = consume_short(buffer)
-        count_geki = consume_short(buffer)
-        count_katu = consume_short(buffer)
-        count_miss = consume_short(buffer)
+        hit_counts = HitCounts(
+            count_300=consume_short(buffer),
+            count_100=consume_short(buffer),
+            count_50=consume_short(buffer),
+            count_geki=consume_short(buffer),
+            count_katu=consume_short(buffer),
+            count_miss=consume_short(buffer),
+        )
         score = consume_int(buffer)
         max_combo = consume_short(buffer)
         full_combo = bool(consume_byte(buffer))
@@ -628,11 +509,6 @@ class Replay:
         life_bar_graph = _consume_life_bar_graph(buffer)
         timestamp = consume_datetime(buffer)
         actions = _consume_actions(buffer)
-
-        mod_kwargs = Mod.unpack(mod_mask)
-        # delete the alias field names
-        del mod_kwargs["relax2"]
-        del mod_kwargs["last_mod"]
 
         if retrieve_beatmap:
             try:
@@ -652,20 +528,15 @@ class Replay:
             beatmap_md5=beatmap_md5,
             player_name=player_name,
             replay_md5=replay_md5,
-            count_300=count_300,
-            count_100=count_100,
-            count_50=count_50,
-            count_geki=count_geki,
-            count_katu=count_katu,
-            count_miss=count_miss,
+            hit_counts=hit_counts,
             score=score,
             max_combo=max_combo,
             full_combo=full_combo,
+            mods={mod for mod in Mod if mod_mask & mod},
             life_bar_graph=life_bar_graph,
             timestamp=timestamp,
             actions=actions,
             beatmap=beatmap,
-            **mod_kwargs,
         )
 
     @cached_property
@@ -689,14 +560,14 @@ class Replay:
             "misses": [],
             "slider_breaks": [],
         }
-        hw = od_to_ms(beatmap.od(easy=self.easy, hard_rock=self.hard_rock))
-        rad = circle_radius(
-            beatmap.cs(easy=self.easy, hard_rock=self.hard_rock),
-        )
+        easy = Mod.easy in self.mods
+        hard_rock = Mod.hard_rock in self.mods
+        hw = od_to_ms(beatmap.od(easy=easy, hard_rock=hard_rock))
+        rad = circle_radius(beatmap.cs(easy=easy, hard_rock=hard_rock))
         hit_50_threshold = datetime.timedelta(milliseconds=hw.hit_50)
         i = 0
         for obj in beatmap.hit_objects():
-            if self.hard_rock:
+            if hard_rock:
                 obj = obj.hard_rock
             if isinstance(obj, Spinner):
                 # spinners are hard
@@ -748,6 +619,6 @@ class Replay:
 
         return (
             f"<{type(self).__qualname__}: {accuracy}% ("
-            f"{self.count_300}/{self.count_100}/"
-            f"{self.count_50}/{self.count_miss}) on {beatmap}>"
+            f"{self.hit_counts.count_300}/{self.hit_counts.count_100}/"
+            f"{self.hit_counts.count_50}/{self.hit_counts.count_miss}) on {beatmap}>"
         )

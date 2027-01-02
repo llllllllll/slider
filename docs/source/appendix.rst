@@ -67,6 +67,9 @@ Replay
 .. autoclass:: slider.replay.Replay
    :members:
 
+.. autoclass:: slider.replay.HitCounts
+   :members:
+
 .. autoclass:: slider.replay.Action
    :members:
 

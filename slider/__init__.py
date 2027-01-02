@@ -5,7 +5,7 @@ from .game_mode import GameMode
 from .library import Library
 from .mod import Mod
 from .position import Position
-from .replay import Replay
+from .replay import HitCounts, Replay
 
 __version__ = "0.8.4"
 
@@ -18,6 +18,7 @@ __all__ = [
     "Mod",
     "Position",
     "Replay",
+    "HitCounts",
     "CollectionDB",
     "Circle",
     "Slider",
