@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from slider import GameMode, HitCounts, Mods, Replay
+from slider.replay import ActionBitMask
 
 DATA = Path(__file__).parent / "data"
 
@@ -13,6 +14,7 @@ def test_replay():
     # Tests loading from path instead of direct bytes
     r = Replay.from_path(DATA / "fdfd.osr")
 
+    # Test replay fields
     assert r.mode == GameMode.standard
     assert r.version == 20151228
     assert r.beatmap_md5 == "da8aae79c8f3306b5d65ec951874a7fb"
@@ -27,6 +29,14 @@ def test_replay():
     assert r.mods == (Mods.hidden | Mods.hard_rock)
     assert r.timestamp == datetime(2016, 9, 20, 1, 51, 49)
     assert r.beatmap is None
+
+    # Test replay actions
+    click = r.actions[75]
+    assert click.mouse1 and not click.key1
+    assert click.action_bitmask is ActionBitMask.m1
+    assert r.actions[134].action_bitmask is ActionBitMask.k2
+    assert r.actions[409].action_bitmask == (ActionBitMask.k1 | ActionBitMask.k2)
+    assert r.actions[412].action_bitmask is ActionBitMask.k1
 
 
 def test_hits_requires_beatmap():

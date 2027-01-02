@@ -5,11 +5,10 @@ import datetime
 import lzma
 import os
 from dataclasses import dataclass, field
-from enum import unique
+from enum import IntFlag, unique
 from functools import cached_property
 
 from .beatmap import Beatmap, Circle, Slider, Spinner
-from .bit_enum import BitEnum
 from .game_mode import GameMode
 from .mods import Mods, circle_radius, od_to_ms
 from .position import Position
@@ -25,13 +24,15 @@ from .utils import (
 
 
 @unique
-class ActionBitMask(BitEnum):
+class ActionBitMask(IntFlag):
     """The bitmask values for the action type."""
 
+    none = 0
     m1 = 1
     m2 = 2
-    k1 = 5
-    k2 = 10
+    # osu! sets the corresponding mouse bit for keyboard presses too.
+    k1 = m1 | 4
+    k2 = m2 | 8
 
 
 class Action:
@@ -62,14 +63,18 @@ class Action:
         self.mouse2 = mouse2
 
     @property
-    def action_bitmask(self):
+    def action_bitmask(self) -> ActionBitMask:
         """Get the action bitmask from an action."""
-        return ActionBitMask.pack(
-            m1=self.mouse1,
-            m2=self.mouse2,
-            k1=self.key1,
-            k2=self.key2,
-        )
+        mask = ActionBitMask.none
+        if self.mouse1:
+            mask |= ActionBitMask.m1
+        if self.mouse2:
+            mask |= ActionBitMask.m2
+        if self.key1:
+            mask |= ActionBitMask.k1
+        if self.key2:
+            mask |= ActionBitMask.k2
+        return mask
 
     def __repr__(self):
         actions = []
@@ -109,16 +114,16 @@ def _consume_actions(buffer):
         if not raw_action:
             continue
         raw_offset, x, y, raw_action_mask = raw_action.split(b"|")
-        action_mask = ActionBitMask.unpack(int(raw_action_mask))
+        action_mask = ActionBitMask(int(raw_action_mask))
         offset += int(raw_offset)
         out.append(
             Action(
                 datetime.timedelta(milliseconds=offset),
                 Position(float(x), float(y)),
-                action_mask["m1"],
-                action_mask["m2"],
-                action_mask["k1"],
-                action_mask["k2"],
+                key1=ActionBitMask.k1 in action_mask,
+                key2=ActionBitMask.k2 in action_mask,
+                mouse1=ActionBitMask.m1 in action_mask,
+                mouse2=ActionBitMask.m2 in action_mask,
             )
         )
     return out
@@ -552,9 +557,11 @@ class Replay:
                 if (
                     (actions[i].key1 and not actions[i - 1].key1)
                     or (actions[i].key2 and not actions[i - 1].key2)
+                    or (actions[i].mouse1 and not actions[i - 1].mouse1)
+                    or (actions[i].mouse2 and not actions[i - 1].mouse2)
                 ) and _within(actions[i].position, obj.position, rad):
-                    # key pressed that wasn't before and
-                    # event is in hit window and correct location
+                    # New button press within the hit window
+                    # and at the correct location.
                     if isinstance(obj, Circle):
                         _process_circle(obj, actions[i], hw, scores)
                     elif isinstance(obj, Slider):

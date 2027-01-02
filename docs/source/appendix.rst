@@ -109,6 +109,3 @@ Utilities
 
 .. autoclass:: slider.position.Position
    :members:
-
-.. autoclass:: slider.bit_enum.BitEnum
-   :members:
