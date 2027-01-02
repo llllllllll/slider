@@ -21,45 +21,6 @@ class no_default:
 memoize = lru_cache(None)
 
 
-def orange(_start_or_stop, *args):
-    """Range for arbitrary objects.
-
-    Parameters
-    ----------
-    start, stop, step : any
-        Arguments like :func:`range`.
-
-    Yields
-    ------
-    value : any
-        The values in the range ``[start, stop)`` with a step of ``step``.
-
-    Notes
-    -----
-    ``o`` stands for object.
-    """
-    if not args:
-        start = 0
-        stop = _start_or_stop
-        step = 1
-    elif len(args) == 1:
-        start = _start_or_stop
-        stop = args[0]
-        step = 1
-    elif len(args) == 2:
-        start = _start_or_stop
-        stop, step = args
-    else:
-        raise TypeError(
-            "orange takes from 1 to 3 positional arguments but"
-            f" {len(args) + 1} were given",
-        )
-
-    while start < stop:
-        yield start
-        start += step
-
-
 # consume_* helper functions to read osu! binary files
 
 

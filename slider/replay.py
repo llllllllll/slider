@@ -18,7 +18,6 @@ from .utils import (
     consume_int,
     consume_short,
     consume_string,
-    orange,
 )
 
 
@@ -164,50 +163,34 @@ def _process_circle(obj, rdatum, hw, scores):
 
 
 def _process_slider(obj, rdata, head_hit, rad, scores):
-    t_changes = []
-    t_changes_append = t_changes.append
-    duration = obj.end_time - obj.time
-
-    if head_hit:
-        t_changes_append((rdata[0].offset - obj.time) / duration)
-        on = True
-    else:
+    tracking = head_hit
+    changes = [rdata[0].offset] if head_hit else []
+    if not head_hit:
         scores["slider_breaks"].append(obj)
-        on = False
 
     for datum in rdata:
-        t = (datum.offset - obj.time) / duration
-        if 0 <= t <= 1:
-            nearest_pos = obj.curve(t)
-            if on and not (
-                _pressed(datum) and _within(nearest_pos, datum.position, rad * 2.4)
-            ):
-                t_changes_append(t)
-                on = False
-            elif not on and (
-                _pressed(datum) and _within(nearest_pos, datum.position, rad)
-            ):
-                t_changes_append(t)
-                on = True
+        if obj.time <= datum.offset <= obj.end_time:
+            progress = obj._path_progress(datum.offset - obj.time)
+            pos = obj._position_at(progress)
+            radius = rad * 2.4 if tracking else rad
+            held = _pressed(datum) and _within(pos, datum.position, radius)
+            if held != tracking:
+                changes.append(datum.offset)
+                tracking = held
 
-    tick_ts = list(orange(obj.tick_rate, obj.num_beats, obj.tick_rate))
     missed_points = 0 if head_hit else 1
-    for tick in tick_ts:
-        bi = bisect.bisect_left(t_changes, tick)
-        if bi % 2 == 0:
-            # missed a tick
-            if tick is tick_ts[-1]:
-                if (
-                    len(t_changes) > 0
-                    and len(t_changes) == bi
-                    and abs(tick_ts[-1] - t_changes[-1]) < 0.1
-                ):
-                    # held close enough to last tick
-                    continue
-                # end tick doesn't cause sliderbreak
-            elif obj not in scores["slider_breaks"]:
-                scores["slider_breaks"].append(obj)
-            missed_points += 1
+    for point in obj.true_tick_points:
+        # Each change toggles tracking. Include input at the exact tick time.
+        index = bisect.bisect_right(changes, point.offset)
+        if index % 2:
+            continue
+        if point is obj.true_tick_points[-1]:
+            # Tracking may resume between the legacy judgement and the tail.
+            if index < len(changes):
+                continue
+        elif obj not in scores["slider_breaks"]:
+            scores["slider_breaks"].append(obj)
+        missed_points += 1
 
     if missed_points == obj.ticks:
         # all ticks and head missed -> miss
@@ -557,39 +540,31 @@ class Replay:
                 # spinners are hard
                 scores["300s"].append(obj)
                 continue
-            # we can ignore events before the hit window so iterate
-            # until we get past the beginning of the hit window
-            while actions[i].offset < obj.time - hit_50_threshold:
+            while i < len(actions) and actions[i].offset < obj.time - hit_50_threshold:
                 i += 1
-            starti = i
-            while actions[i].offset < obj.time + hit_50_threshold:
-                if (
-                    (actions[i].key1 and not actions[i - 1].key1)
-                    or (actions[i].key2 and not actions[i - 1].key2)
-                    or (actions[i].mouse1 and not actions[i - 1].mouse1)
-                    or (actions[i].mouse2 and not actions[i - 1].mouse2)
-                ) and _within(actions[i].position, obj.position, rad):
-                    # New button press within the hit window
-                    # and at the correct location.
+
+            start = i
+            head_hit = False
+            while i < len(actions) and actions[i].offset < obj.time + hit_50_threshold:
+                action = actions[i]
+                previous = actions[i - 1].action_bitmask if i else ActionBitMask.none
+                i += 1
+                if action.action_bitmask & ~previous and _within(
+                    action.position, obj.position, rad
+                ):
+                    head_hit = True
+                    start = i - 1
                     if isinstance(obj, Circle):
-                        _process_circle(obj, actions[i], hw, scores)
-                    elif isinstance(obj, Slider):
-                        # Head was hit
-                        starti = i
-                        while actions[i].offset <= obj.end_time:
-                            i += 1
-                        _process_slider(obj, actions[starti : i + 1], True, rad, scores)
+                        _process_circle(obj, action, hw, scores)
                     break
-                i += 1
-            else:
-                # no events in the hit window were in the correct location
-                if isinstance(obj, Slider):
-                    # Slider ticks might still be hit
-                    while actions[i].offset <= obj.end_time:
-                        i += 1
-                    _process_slider(obj, actions[starti : i + 1], False, rad, scores)
-                else:
-                    scores["misses"].append(obj)
-            i += 1
+
+            if isinstance(obj, Slider):
+                # Tracking can continue after a missed head. Keep the first
+                # frame after the tail available for the next hit object.
+                while i < len(actions) and actions[i].offset <= obj.end_time:
+                    i += 1
+                _process_slider(obj, actions[start:i], head_hit, rad, scores)
+            elif not head_hit:
+                scores["misses"].append(obj)
         return scores
 

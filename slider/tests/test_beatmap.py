@@ -21,10 +21,57 @@ def beatmap():
 def test_parse_beatmap_format_v3():
     # v3 is a very old beatmap version. We just want to make sure it doesn't
     # error, see #79 and #87 on github.
-    slider.Beatmap.from_path(
+    beatmap = slider.Beatmap.from_path(
         BEATMAPS / "Sambomaster - Sekai wa Sore wo Ai to Yobunda ze (ZZT the Fifth) "
         "[Normal].osu"
     )
+
+    # Two ticks per beat, followed by the tail at about 1.47 beats.
+    obj = beatmap.closest_hitobject(timedelta(milliseconds=28432))
+    assert [point.offset - obj.time for point in obj.tick_points] == [
+        timedelta(milliseconds=obj.ms_per_beat / 2),
+        timedelta(milliseconds=obj.ms_per_beat),
+        obj.end_time - obj.time,
+    ]
+
+
+@pytest.mark.parametrize("length, ticks", [(102, 2), (103, 3)])
+def test_slider_tick_cutoff(length, ticks):
+    # At 0.2 pixels/ms, the 100 px tick is exactly 10 or 15 ms from the end.
+    timing = slider.TimingPoint.parse("0,500", None)
+    obj = slider.HitObject.parse(f"0,0,0,2,0,L|{length}:0,1,{length}", [timing], 1, 1)
+    assert obj.ticks == ticks
+    assert len(obj.tick_points) == ticks - 1
+    assert obj.tick_points[-1].offset == obj.end_time
+
+
+def test_slider_reverse_ticks():
+    timing = slider.TimingPoint.parse("0,500", None)
+    obj = slider.HitObject.parse("0,0,0,2,0,L|150:0,2,150", [timing], 1, 1)
+    assert [p.offset for p in obj.tick_points] == [
+        timedelta(milliseconds=t) for t in (500, 750, 1000, 1500)
+    ]
+    assert [p.x for p in obj.tick_points] == pytest.approx([100, 150, 100, 0])
+    assert obj.true_tick_points[-1].offset == timedelta(milliseconds=1464)
+    assert obj.true_tick_points[-1].x == pytest.approx(7.2)
+
+
+def test_short_slider_legacy_tail():
+    timing = slider.TimingPoint.parse("0,500", None)
+    obj = slider.HitObject.parse("0,0,0,2,0,L|10:0,1,10", [timing], 1, 1)
+    assert obj.true_tick_points[-1].offset == timedelta(milliseconds=25)
+    assert obj.true_tick_points[-1].x == pytest.approx(5)
+    assert obj.tick_points[-1].offset == timedelta(milliseconds=50)
+
+
+@pytest.mark.parametrize("version, ticks", [(7, 4), (8, 3)])
+def test_inherited_velocity_tick_spacing(version, ticks):
+    timing = slider.TimingPoint.parse("0,500", None)
+    inherited = slider.TimingPoint.parse("0,-50,4,1,0,100,0,0", timing)
+    obj = slider.HitObject.parse(
+        "0,0,0,2,0,L|300:0,1,300", [timing, inherited], 1, 1, format_version=version
+    )
+    assert obj.ticks == ticks
 
 
 def test_version(beatmap):
@@ -128,7 +175,7 @@ def test_parse_section_hit_objects(beatmap):
     assert hit_objects_0.new_combo
     assert not hit_objects_0.combo_skip
     # Slider specific parameters
-    assert hit_objects_0.end_time == timedelta(milliseconds=1178)
+    assert hit_objects_0.end_time == timedelta(milliseconds=1178.564)
     assert hit_objects_0.hitsound == 0
     assert isinstance(hit_objects_0.curve, slider.curve.Linear)
     assert hit_objects_0.curve.points == [
@@ -138,7 +185,7 @@ def test_parse_section_hit_objects(beatmap):
     assert round(hit_objects_0.curve.req_length) == 45
     assert isclose(hit_objects_0.length, 45.0000017166138)
     assert hit_objects_0.ticks == 2
-    assert isclose(hit_objects_0.num_beats, 0.3333333460489903)
+    assert isclose(hit_objects_0.num_beats, 1 / 3)
     assert hit_objects_0.tick_rate == 1.0
     assert isclose(hit_objects_0.ms_per_beat, 307.692307692308)
     assert hit_objects_0.edge_sounds == [2, 0]
@@ -207,12 +254,7 @@ def test_hit_objects_hard_rock(beatmap):
 
 
 def test_legacy_slider_end(beatmap):
-    # lazer uses float values for the duration of sliders instead of ints as in
-    # this library. This means we'll have some rounding errors against the
-    # expected position of the last tick. `leniency` is the number of pixels of
-    # rounding error to allow.
-    # See
-    # https://github.com/llllllllll/slider/pull/106#issuecomment-1399583672.
+    # Reference positions from osu!lazer, rounded to whole pixels.
     def test_slider(slider_, expected_last_tick_pos, end_pos, leniency=2):
         assert isinstance(slider_, slider.beatmap.Slider)
         expected_x = expected_last_tick_pos.x

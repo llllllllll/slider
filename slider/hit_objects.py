@@ -4,7 +4,6 @@ import re
 from datetime import timedelta
 from enum import IntEnum, unique
 from functools import cached_property, partial
-from itertools import chain, cycle, islice
 from zipfile import ZipFile
 
 import numpy as np
@@ -13,11 +12,8 @@ from .curve import Curve
 from .game_mode import GameMode
 from .mods import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
 from .position import Point, Position, distance
-from .utils import (
-    memoize,
-    no_default,
-    orange,
-)
+from .utils import memoize, no_default
+
 
 def _get(cs, ix, default=no_default):
     try:
@@ -379,7 +375,9 @@ class HitObject:
         return obj
 
     @classmethod
-    def parse(cls, data, timing_points, slider_multiplier, slider_tick_rate):
+    def parse(
+        cls, data, timing_points, slider_multiplier, slider_tick_rate, *, format_version=14
+    ):
         """Parse a HitObject object from a line in a ``.osu`` file.
 
         Parameters
@@ -392,6 +390,8 @@ class HitObject:
             The slider multiplier for computing slider end_time and ticks.
         slider_tick_rate : float
             The slider tick rate for computing slider end_time and ticks.
+        format_version : int
+            Beatmap versions before 8 use different slider tick spacing.
 
         Returns
         -------
@@ -450,6 +450,7 @@ class HitObject:
                 timing_points=timing_points,
                 slider_multiplier=slider_multiplier,
                 slider_tick_rate=slider_tick_rate,
+                format_version=format_version,
             )
         elif type_ & Spinner.type_code:
             parse = Spinner._parse
@@ -620,6 +621,22 @@ class Spinner(HitObject):
         )
 
 
+def _slider_tick_progress(length, velocity, tick_distance):
+    """Yield interior tick positions as fractions of the forward path."""
+    # Match osu!'s SliderEventGenerator by adding distances in order. A beat
+    # grid from np.arange can round differently at the strict 10 ms cutoff.
+    # https://github.com/ppy/osu/blob/master/osu.Game/Rulesets/Objects/SliderEventGenerator.cs
+    length = min(length, 100_000)
+    step = min(tick_distance, length)
+    if step <= 0:
+        return
+    distance = step
+    cutoff = length - velocity * 10
+    while distance < cutoff:
+        yield distance / length
+        distance += step
+
+
 class Slider(HitObject):
     """A slider hit element.
 
@@ -639,12 +656,14 @@ class Slider(HitObject):
         The number of times the slider will repeat.
     length : float
         The length of this slider in osu! pixels.
-    ticks : int
-        The number of slider ticks including the head and tail of the slider.
-    num_beats : int
+    ticks : int or None
+        Expected number of scoring points including the head and tail.
+        Pass None to derive it from the path.
+    num_beats : float
         The number of beats that this slider spans.
     tick_rate : float
-        The rate at which ticks appear along sliders.
+        The number of ticks per beat, as defined in the
+        `osu! file format <https://osu.ppy.sh/wiki/en/Client/File_formats/osu_(file_format)#difficulty>`_.
     ms_per_beat : int
         The milliseconds per beat during the segment of the beatmap that this
         slider appears in.
@@ -683,85 +702,84 @@ class Slider(HitObject):
         addition="0:0:0:0:",
         new_combo=False,
         combo_skip=0,
+        _tick_progress=None,
     ):
         super().__init__(position, time, hitsound, addition, new_combo, combo_skip)
         self.end_time = end_time
         self.curve = curve
         self.repeat = repeat
         self.length = length
-        self.ticks = ticks
+        if _tick_progress is None:
+            pixels_per_beat = length * repeat / num_beats if num_beats else 0
+            _tick_progress = tuple(
+                _slider_tick_progress(
+                    length, pixels_per_beat / ms_per_beat, pixels_per_beat / tick_rate
+                )
+            )
+        self._tick_progress = _tick_progress
+        self.ticks = 1 + repeat * (len(_tick_progress) + 1)
+        if ticks is not None and ticks != self.ticks:
+            raise ValueError(f"expected {ticks} ticks, generated {self.ticks}")
         self.num_beats = num_beats
         self.tick_rate = tick_rate
         self.ms_per_beat = ms_per_beat
         self.edge_sounds = edge_sounds
         self.edge_additions = edge_additions
 
+    @property
+    def _span_ms(self):
+        return self.num_beats * self.ms_per_beat / self.repeat
+
+    def _position_at(self, progress):
+        # Some paths start with a zero-length segment.
+        return self.position if progress == 0 else self.curve(progress)
+
+    def _path_progress(self, elapsed):
+        """Convert slider time to path progress, reflecting every other span."""
+        duration = self.end_time - self.time
+        if not duration:
+            return self.repeat % 2
+        span = elapsed / duration * self.repeat
+        return 1 - abs(span % 2 - 1)
+
     @cached_property
     def tick_points(self):
-        """The position and time of each slider tick."""
-        repeat = self.repeat
+        """Interior ticks, repeat points and the tail, in chronological order."""
+        points = []
+        span_ms = self._span_ms
+        for span in range(self.repeat):
+            reverse = span % 2
+            ticks = reversed(self._tick_progress) if reverse else self._tick_progress
+            for progress in ticks:
+                time_progress = 1 - progress if reverse else progress
+                offset = timedelta(milliseconds=(span + time_progress) * span_ms)
+                pos = self._position_at(progress)
+                points.append(Point(pos.x, pos.y, self.time + offset))
 
-        time = self.time
-        repeat_duration = (self.end_time - time) / repeat
-
-        curve = self.curve
-
-        pre_repeat_ticks = []
-        append_tick = pre_repeat_ticks.append
-
-        beats_per_repeat = self.num_beats / repeat
-        for t in orange(self.tick_rate, beats_per_repeat, self.tick_rate):
-            pos = curve(t / beats_per_repeat)
-            timediff = timedelta(milliseconds=t * self.ms_per_beat)
-            append_tick(Point(pos.x, pos.y, time + timediff))
-
-        pos = curve(1)
-        timediff = repeat_duration
-        append_tick(Point(pos.x, pos.y, time + timediff))
-
-        repeat_ticks = [
-            Point(p.x, p.y, pre_repeat_tick.offset)
-            for pre_repeat_tick, p in zip(
-                pre_repeat_ticks, chain(pre_repeat_ticks[-2::-1], [self.position])
-            )
-        ]
-
-        tick_sequences = islice(
-            cycle([pre_repeat_ticks, repeat_ticks]),
-            repeat,
-        )
-        return list(
-            chain.from_iterable(
-                (Point(p.x, p.y, p.offset + n * repeat_duration) for p in tick_sequence)
-                for n, tick_sequence in enumerate(tick_sequences)
-            ),
-        )
+            pos = self._position_at(1 - reverse)
+            end = self.time + timedelta(milliseconds=(span + 1) * span_ms)
+            if span == self.repeat - 1:
+                end = self.end_time
+            points.append(Point(pos.x, pos.y, end))
+        return points
 
     @cached_property
     def true_tick_points(self):
-        """The position and time of each slider tick. This accounts for
-        the legacy last tick offset.
-
-        See also https://github.com/ppy/osu/blob/5a1940facf2649bc6b2892965c27b8
-        c62a41988f/osu.Game/Rulesets/Objects/SliderEventGenerator.cs#L71-L93"""
-        tick_points = self.tick_points.copy()
-        # curve() takes in a percentage of how far along we want the point.
-        # Take away the offset from the total length of the slider to get
-        # the percentage of the slider we want the point at.
-        true_end_time = self.end_time - self.LEGACY_LAST_TICK_OFFSET
-
-        # keep in mind to check for negative values here, e.g. at least
-        # have the duration be 0
-        legacy_duration = max(true_end_time - self.time, timedelta(milliseconds=0))
-        real_duration = self.end_time - self.time
-
-        ratio = legacy_duration / real_duration
-        curve_point = int(self.length * ratio)
-        pos = self.curve(curve_point / self.length)
-
-        tick_points[-1] = Point(pos.x, pos.y, true_end_time)
-
-        return tick_points
+        """Tick points with the legacy judgement replacing the physical tail."""
+        points = self.tick_points.copy()
+        span_ms = self._span_ms
+        if not span_ms:
+            return points
+        duration_ms = span_ms * self.repeat
+        leniency_ms = self.LEGACY_LAST_TICK_OFFSET.total_seconds() * 1000
+        elapsed_ms = max(duration_ms / 2, duration_ms - leniency_ms)
+        progress = (elapsed_ms - (self.repeat - 1) * span_ms) / span_ms
+        if self.repeat % 2 == 0:
+            progress = 1 - progress
+        pos = self._position_at(progress)
+        offset = self.time + timedelta(milliseconds=elapsed_ms)
+        points[-1] = Point(pos.x, pos.y, offset)
+        return points
 
     @cached_property
     def hard_rock(self):
@@ -795,6 +813,7 @@ class Slider(HitObject):
         timing_points,
         slider_multiplier,
         slider_tick_rate,
+        format_version,
     ):
         try:
             group_1, *rest = rest
@@ -895,15 +914,23 @@ class Slider(HitObject):
             velocity_multiplier = 1
             ms_per_beat = tp.ms_per_beat
 
-        pixels_per_beat = slider_multiplier * 100 * velocity_multiplier
-        num_beats = (pixel_length * repeat) / pixels_per_beat
-        duration = timedelta(milliseconds=int(num_beats * ms_per_beat))
+        if repeat < 1 or slider_tick_rate <= 0 or slider_multiplier <= 0:
+            raise ValueError("slider repeat, tick rate and multiplier must be positive")
 
-        ticks = int(
-            ((np.ceil((num_beats - 0.1) / repeat * slider_tick_rate) - 1)) * repeat
-            + repeat
-            + 1
-        )
+        # Span duration = length / (SliderMultiplier * 100 * SV) * beatLength.
+        # https://osu.ppy.sh/wiki/en/Client/File_formats/osu_(file_format)#slider-curves
+        # Keep osu!'s float32 rounding for the inverse velocity multiplier.
+        # https://github.com/ppy/osu/blob/master/osu.Game/Rulesets/Objects/Legacy/LegacyRulesetExtensions.cs
+        bpm_multiplier = float(np.float32(100 / velocity_multiplier)) / 100
+        velocity = slider_multiplier * 100 / (ms_per_beat * bpm_multiplier)
+        tick_distance = velocity * ms_per_beat / slider_tick_rate
+        if format_version < 8:
+            # https://github.com/ppy/osu/blob/master/osu.Game.Rulesets.Osu/Beatmaps/OsuBeatmapConverter.cs
+            tick_distance /= velocity_multiplier
+        progress = tuple(_slider_tick_progress(pixel_length, velocity, tick_distance))
+        duration_ms = repeat * pixel_length / velocity
+        num_beats = duration_ms / ms_per_beat
+        duration = timedelta(milliseconds=duration_ms)
 
         return cls(
             position,
@@ -913,13 +940,14 @@ class Slider(HitObject):
             Curve.from_kind_and_points(slider_type, points, pixel_length),
             repeat,
             pixel_length,
-            ticks,
+            None,
             num_beats,
             slider_tick_rate,
             ms_per_beat,
             edge_sounds,
             edge_additions,
             *rest,
+            _tick_progress=progress,
             new_combo=new_combo,
             combo_skip=combo_skip,
         )

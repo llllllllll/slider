@@ -13,11 +13,7 @@ from .curve import Curve
 from .game_mode import GameMode
 from .mods import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
 from .position import Point, Position, distance
-from .utils import (
-    memoize,
-    no_default,
-    orange,
-)
+from .utils import memoize, no_default
 from .hit_objects import (
     TimingPoint, HitObject, Circle, Spinner, Slider, HoldNote, _get_as_str, _get_as_float, _get_as_int, _get_as_bool, _get_as_int_list,
     _pack_bool, _pack_float, _pack_int, _pack_int_enum, _pack_str,
@@ -1109,6 +1105,7 @@ class Beatmap:
                 map(
                     partial(
                         HitObject.parse,
+                        format_version=format_version,
                         timing_points=timing_points,
                         slider_multiplier=slider_multiplier,
                         slider_tick_rate=slider_tick_rate,
