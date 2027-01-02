@@ -71,9 +71,8 @@ def consume_string(buffer):
     return data.decode("utf-8")
 
 
-_windows_epoch = datetime.datetime(1, 1, 1)
-
-
 def consume_datetime(buffer):
-    windows_ticks = consume_long(buffer)
-    return _windows_epoch + datetime.timedelta(microseconds=windows_ticks / 10)
+    # The .NET DateTime epoch is 0001-01-01 (datetime.min). 
+    # Each tick is 100 ns, so integer division here.
+    ticks = consume_long(buffer)
+    return datetime.datetime.min + datetime.timedelta(microseconds=ticks // 10)
