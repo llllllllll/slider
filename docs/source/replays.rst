@@ -11,15 +11,22 @@ user performed during the session.
 Reading a :class:`~slider.replay.Replay`
 ----------------------------------------
 
-To read a replay, we first need to get a :class:`~slider.library.Library`. It
-might seem odd that we need to know about all of our beatmaps to read a single
-replay; however, the replay only stores an md5 hash of the beatmap played, not
-the beatmap id. This is likely so that revisions to the map will invalidate the
-old replay. The library contains a lookup table from md5 to beatmap object which
-is used to resolve the actual :class:`~slider.beatmap.Beatmap` object for the
-replay. To parse a replay, we can use :meth:`~slider.replay.Replay.from_path`
-and pass the path to the ``.osr`` file along with the
-:class:`~slider.library.Library`.
+You can read a replay directly from its file::
+
+    from slider import Replay
+
+    replay = Replay.from_path("example.osr")
+
+By default, ``replay.beatmap`` is ``None``. You can still inspect the score,
+hit counts, mods, and actions. To use ``replay.hits``, load the beatmap by
+passing either a :class:`~slider.library.Library` or a :class:`~slider.client.Client`::
+
+    replay = Replay.from_path("example.osr", library=library)
+    replay = Replay.from_path("example.osr", client=client, save=True)
+
+Both options look up the beatmap by the MD5 hash stored in the replay.
+If the beatmap is missing locally, a library raises ``KeyError``. A client
+can download it and save it to disk when ``save=True``.
 
 Replay Data
 -----------

@@ -325,9 +325,7 @@ class Replay:
         return False
 
     @classmethod
-    def from_path(
-        cls, path, *, library=None, client=None, save=False, retrieve_beatmap=True
-    ):
+    def from_path(cls, path, *, library=None, client=None, save=False):
         """Read in a ``Replay`` object from a ``.osr`` file on disk.
 
         Parameters
@@ -335,14 +333,14 @@ class Replay:
         path : str or pathlib.Path
             The path to the file to read from.
         library : Library, optional
-            The library of beatmaps.
-        client : Client, optional.
-            The client used to find the beatmap.
+            Look up the beatmap locally by MD5.
+        client : Client, optional
+            Search the client's library and download the beatmap if missing.
+            Supply at most one of library and client. Omit both to leave
+            the replay's beatmap as None.
         save : bool, optional
             If the beatmap needs to be downloaded with the client, should it be
             saved to disk?
-        retrieve_beatmap : bool, optional
-            Whether to retrieve the beatmap the replay is for.
 
         Returns
         -------
@@ -355,18 +353,10 @@ class Replay:
             Raised when the file cannot be parsed as an ``.osr`` file.
         """
         with open(path, "rb") as f:
-            return cls.from_file(
-                f,
-                library=library,
-                client=client,
-                save=save,
-                retrieve_beatmap=retrieve_beatmap,
-            )
+            return cls.from_file(f, library=library, client=client, save=save)
 
     @classmethod
-    def from_directory(
-        cls, path, *, library=None, client=None, save=False, retrieve_beatmap=True
-    ):
+    def from_directory(cls, path, *, library=None, client=None, save=False):
         """Read in a list of ``Replay`` objects from a directory of ``.osr``
         files.
 
@@ -375,14 +365,14 @@ class Replay:
         path : str or pathlib.Path
             The path to the directory to read from.
         library : Library, optional
-            The library of beatmaps.
-        client : Client, optional.
-            The client used to find the beatmap.
+            Look up the beatmap locally by MD5.
+        client : Client, optional
+            Search the client's library and download the beatmap if missing.
+            Supply at most one of library and client. Omit both to leave
+            the replay's beatmap as None.
         save : bool, optional
             If the beatmap needs to be downloaded with the client, should it be
             saved to disk?
-        retrieve_beatmap : bool, optional
-            Whether to retrieve the beatmap the replay is for.
 
         Returns
         -------
@@ -395,21 +385,13 @@ class Replay:
             Raised when any file cannot be parsed as an ``.osr`` file.
         """
         return [
-            cls.from_path(
-                p,
-                library=library,
-                client=client,
-                save=save,
-                retrieve_beatmap=retrieve_beatmap,
-            )
+            cls.from_path(p, library=library, client=client, save=save)
             for p in os.scandir(path)
             if p.name.endswith(".osr")
         ]
 
     @classmethod
-    def from_file(
-        cls, file, *, library=None, client=None, save=False, retrieve_beatmap=True
-    ):
+    def from_file(cls, file, *, library=None, client=None, save=False):
         """Read in a ``Replay`` object from an open file object.
 
         Parameters
@@ -417,14 +399,14 @@ class Replay:
         file : file-like
             The file object to read from.
         library : Library, optional
-            The library of beatmaps.
-        client : Client, optional.
-            The client used to find the beatmap.
+            Look up the beatmap locally by MD5.
+        client : Client, optional
+            Search the client's library and download the beatmap if missing.
+            Supply at most one of library and client. Omit both to leave
+            the replay's beatmap as None.
         save : bool, optional
             If the beatmap needs to be downloaded with the client, should it be
             saved to disk?
-        retrieve_beatmap : bool, optional
-            Whether to retrieve the beatmap the replay is for.
 
         Returns
         -------
@@ -436,18 +418,10 @@ class Replay:
         ValueError
             Raised when the file cannot be parsed as a ``.osr`` file.
         """
-        return cls.parse(
-            file.read(),
-            library=library,
-            client=client,
-            save=save,
-            retrieve_beatmap=retrieve_beatmap,
-        )
+        return cls.parse(file.read(), library=library, client=client, save=save)
 
     @classmethod
-    def parse(
-        cls, data, *, library=None, client=None, save=False, retrieve_beatmap=True
-    ):
+    def parse(cls, data, *, library=None, client=None, save=False):
         """Parse a replay from ``.osr`` file data.
 
         Parameters
@@ -455,14 +429,14 @@ class Replay:
         data : bytes
             The data from an ``.osr`` file.
         library : Library, optional
-            The library of beatmaps.
-        client : Client, optional.
-            The client used to find the beatmap.
+            Look up the beatmap locally by MD5.
+        client : Client, optional
+            Search the client's library and download the beatmap if missing.
+            Supply at most one of library and client. Omit both to leave
+            the replay's beatmap as None.
         save : bool, optional
             If the beatmap needs to be downloaded with the client, should it be
             saved to disk?
-        retrieve_beatmap : bool, optional
-            Whether to retrieve the beatmap the replay is for.
 
         Returns
         -------
@@ -474,18 +448,10 @@ class Replay:
         ValueError
             Raised when ``data`` is not in the ``.osr`` format.
         """
-        if retrieve_beatmap:
-            if library is None and client is None:
-                raise ValueError(
-                    "one of library or client must be passed if you wish the"
-                    " beatmap to be retrieved",
-                )
-
-            use_client = client is not None
-            if use_client:
-                if library is not None:
-                    raise ValueError("only one of library or client can be passed")
-                library = client.library
+        if client is not None:
+            if library is not None:
+                raise ValueError("only one of library or client can be passed")
+            library = client.library
 
         buffer = bytearray(data)
 
@@ -510,11 +476,11 @@ class Replay:
         timestamp = consume_datetime(buffer)
         actions = _consume_actions(buffer)
 
-        if retrieve_beatmap:
+        if library is not None:
             try:
                 beatmap = library.lookup_by_md5(beatmap_md5)
             except KeyError:
-                if not use_client:
+                if client is None:
                     raise
                 beatmap = client.beatmap(
                     beatmap_md5=beatmap_md5,
@@ -552,6 +518,10 @@ class Replay:
         Spinners are not yet calculated so are always in the 300s category.
         """
         beatmap = self.beatmap
+        if beatmap is None:
+            raise ValueError(
+                "Replay.hits requires a beatmap. Load the replay with library or client."
+            )
         actions = self.actions
         scores = {
             "300s": [],
