@@ -4,7 +4,7 @@ import bisect
 import datetime
 import lzma
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import unique
 from functools import cached_property
 
@@ -247,7 +247,7 @@ class HitCounts:
     count_miss: int
 
 
-@dataclass(eq=False, repr=False)
+@dataclass(eq=False)
 class Replay:
     """An osu! replay.
 
@@ -295,9 +295,9 @@ class Replay:
     max_combo: int
     full_combo: bool
     mods: set[Mod]
-    life_bar_graph: list[tuple[datetime.timedelta, float]]
+    life_bar_graph: list[tuple[datetime.timedelta, float]] = field(repr=False)
     timestamp: datetime.datetime
-    actions: list[Action]
+    actions: list[Action]= field(repr=False)
     beatmap: Beatmap | None
 
     @cached_property
@@ -607,18 +607,3 @@ class Replay:
             i += 1
         return scores
 
-    def __repr__(self):
-        try:
-            accuracy = f"{self.accuracy * 100:.2f}"
-        except NotImplementedError:
-            accuracy = "<unknown>"
-
-        beatmap = self.beatmap
-        if beatmap is None:
-            beatmap = "<unknown>"
-
-        return (
-            f"<{type(self).__qualname__}: {accuracy}% ("
-            f"{self.hit_counts.count_300}/{self.hit_counts.count_100}/"
-            f"{self.hit_counts.count_50}/{self.hit_counts.count_miss}) on {beatmap}>"
-        )
