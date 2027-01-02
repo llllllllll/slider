@@ -1,5 +1,4 @@
 import datetime
-from functools import lru_cache
 
 
 class no_default:
@@ -16,9 +15,6 @@ class no_default:
 
     def __new__(cls):
         raise TypeError("cannot create instances of sentinel type")
-
-
-memoize = lru_cache(None)
 
 
 # consume_* helper functions to read osu! binary files

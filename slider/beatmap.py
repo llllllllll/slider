@@ -13,7 +13,7 @@ from .curve import Curve
 from .game_mode import GameMode
 from .mods import ar_to_ms, circle_radius, ms_300_to_od, ms_to_ar, od_to_ms_300
 from .position import Point, Position, distance
-from .utils import memoize, no_default
+from .utils import no_default
 from .hit_objects import (
     TimingPoint, HitObject, Circle, Spinner, Slider, HoldNote, _get_as_str, _get_as_float, _get_as_int, _get_as_bool, _get_as_int_list,
     _pack_bool, _pack_float, _pack_int, _pack_int_enum, _pack_str,
@@ -247,7 +247,6 @@ class Beatmap:
         """The name of the map as it appears in game."""
         return f"{self.artist} - {self.title} [{self.version}]"
 
-    @memoize
     def bpm_min(self, *, half_time=False, double_time=False):
         """The minimum BPM in this beatmap.
 
@@ -270,7 +269,6 @@ class Beatmap:
             bpm *= 0.75
         return bpm
 
-    @memoize
     def bpm_max(self, *, half_time=False, double_time=False):
         """The maximum BPM in this beatmap.
 
