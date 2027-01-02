@@ -1,8 +1,11 @@
-import slider.example_data.collections
+from pathlib import Path
+
+from slider import CollectionDB
 
 
 def test_collection_simple():
-    collection_db = slider.example_data.collections.test_db()
+    path = Path(__file__).parent / "data" / "collections" / "test.db"
+    collection_db = CollectionDB.from_path(path)
     assert collection_db.version == 20190410
     assert collection_db.num_collections == 2
 

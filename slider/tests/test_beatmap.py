@@ -1,24 +1,28 @@
 from datetime import timedelta
 from math import isclose
+from pathlib import Path
 
 import pytest
 
 import slider.beatmap
 import slider.curve
-import slider.example_data.beatmaps
 from slider.position import Position
+
+
+BEATMAPS = Path(__file__).parent / "data" / "beatmaps"
+MIIRO = "AKINO from bless4 & CHiCO with HoneyWorks - MIIRO vs. Ai no Scenario (monstrata)"
 
 
 @pytest.fixture
 def beatmap():
-    return slider.example_data.beatmaps.miiro_vs_ai_no_scenario("Tatoe")
+    return slider.Beatmap.from_path(BEATMAPS / f"{MIIRO} [Tatoe].osu")
 
 
 def test_parse_beatmap_format_v3():
     # v3 is a very old beatmap version. We just want to make sure it doesn't
     # error, see #79 and #87 on github.
-    slider.example_data.beatmaps.example_beatmap(
-        "Sambomaster - Sekai wa Sore wo Ai to Yobunda ze (ZZT the Fifth) "
+    slider.Beatmap.from_path(
+        BEATMAPS / "Sambomaster - Sekai wa Sore wo Ai to Yobunda ze (ZZT the Fifth) "
         "[Normal].osu"
     )
 
@@ -202,9 +206,7 @@ def test_hit_objects_hard_rock(beatmap):
     ]
 
 
-def test_legacy_slider_end():
-    beatmap = slider.example_data.beatmaps.miiro_vs_ai_no_scenario()
-
+def test_legacy_slider_end(beatmap):
     # lazer uses float values for the duration of sliders instead of ints as in
     # this library. This means we'll have some rounding errors against the
     # expected position of the last tick. `leniency` is the number of pixels of
@@ -248,7 +250,7 @@ def test_legacy_slider_end():
 
 
 def test_closest_hitobject():
-    beatmap = slider.example_data.beatmaps.miiro_vs_ai_no_scenario("Beginner")
+    beatmap = slider.Beatmap.from_path(BEATMAPS / f"{MIIRO} [Beginner].osu")
     hit_object1 = beatmap.hit_objects()[4]
     hit_object2 = beatmap.hit_objects()[5]
     hit_object3 = beatmap.hit_objects()[6]
