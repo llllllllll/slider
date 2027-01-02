@@ -6,7 +6,7 @@ import requests
 
 from .game_mode import GameMode
 from .mods import Mods
-from .utils import accuracy
+from .replay import HitCounts
 
 
 @unique
@@ -414,13 +414,21 @@ class HighScore:
         return self._client.user(user_id=self.user_id)
 
     @property
-    def accuracy(self):
-        return accuracy(
-            self.count_300,
-            self.count_100,
-            self.count_50,
-            self.count_miss,
+    def hit_counts(self) -> HitCounts:
+        """The current hit counts for this score."""
+        return HitCounts(
+            count_300=self.count_300,
+            count_100=self.count_100,
+            count_50=self.count_50,
+            count_geki=self.count_geki,
+            count_katu=self.count_katu,
+            count_miss=self.count_miss,
         )
+
+    @property
+    def accuracy(self) -> float:
+        """osu!standard accuracy as a fraction between 0 and 1."""
+        return self.hit_counts.accuracy
 
     def __repr__(self):
         return (

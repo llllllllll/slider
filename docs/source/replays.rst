@@ -31,9 +31,12 @@ can download it and save it to disk when ``save=True``.
 Replay Data
 -----------
 
-The replay stores the user's hit counts (``count_300``, ``count_100``,
-``count_50``, and ``count_miss``) along with the max combo. The replay also
-tells us which mods were used when playing the song. The replay also stores all
+Use ``replay.hit_counts`` to inspect individual results such as
+``replay.hit_counts.count_miss``. For osu!standard, ``replay.accuracy`` and
+``replay.hit_counts.accuracy`` give the same fraction between 0 and 1.
+High scores returned by the client also expose ``hit_counts`` and ``accuracy``.
+
+The replay stores the max combo, the mods used, and all
 of the user input as a time-series of (cursor location, keyboard state)
 pairs.
 

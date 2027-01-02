@@ -23,6 +23,8 @@ def test_replay():
     assert r.hit_counts == HitCounts(
         count_300=1978, count_100=5, count_50=0, count_geki=0, count_katu=0, count_miss=0
     )
+    assert r.hit_counts.accuracy == pytest.approx((1978 * 300 + 5 * 100) / (1983 * 300))
+    assert r.accuracy == r.hit_counts.accuracy
     assert r.score == 132408001
     assert r.max_combo == 2385
     assert r.full_combo

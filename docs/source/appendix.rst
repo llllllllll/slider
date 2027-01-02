@@ -105,7 +105,5 @@ Mods
 Utilities
 ---------
 
-.. autofunction:: slider.utils.accuracy
-
 .. autoclass:: slider.position.Position
    :members:

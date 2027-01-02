@@ -13,7 +13,6 @@ from .game_mode import GameMode
 from .mods import Mods, circle_radius, od_to_ms
 from .position import Position
 from .utils import (
-    accuracy,
     consume_byte,
     consume_datetime,
     consume_int,
@@ -242,6 +241,14 @@ class HitCounts:
         result in a geki instead of a katu.
     count_miss : int
         The number of misses in the replay.
+
+    Notes
+    -----
+    In osu!standard, Geki and Katu are combo bonuses. Their hits are already
+    counted in the regular judgements, so never add them to the total hit count.
+    Other modes use these fields differently. In osu!mania, ``count_geki``
+    counts MAX judgements and ``count_katu`` counts 200s. Both contribute to
+    the total hit count and accuracy.
     """
 
     count_300: int
@@ -250,6 +257,13 @@ class HitCounts:
     count_geki: int
     count_katu: int
     count_miss: int
+
+    @property
+    def accuracy(self) -> float:
+        """osu!standard accuracy as a fraction between 0 and 1."""
+        points = self.count_300 * 300 + self.count_100 * 100 + self.count_50 * 50
+        total_hits = self.count_300 + self.count_100 + self.count_50 + self.count_miss
+        return points / (total_hits * 300)
 
 
 @dataclass(eq=False)
@@ -305,20 +319,15 @@ class Replay:
     actions: list[Action]= field(repr=False)
     beatmap: Beatmap | None
 
-    @cached_property
-    def accuracy(self):
+    @property
+    def accuracy(self) -> float:
         """The accuracy achieved in the replay in the range [0, 1]."""
         if self.mode != GameMode.standard:
             raise NotImplementedError(
                 "accuracy for non osu!standard replays is not yet supported",
             )
 
-        return accuracy(
-            self.hit_counts.count_300,
-            self.hit_counts.count_100,
-            self.hit_counts.count_50,
-            self.hit_counts.count_miss,
-        )
+        return self.hit_counts.accuracy
 
     @cached_property
     def failed(self):
