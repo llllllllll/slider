@@ -1,14 +1,7 @@
 #!/usr/bin/env python
-import sys
+from pathlib import Path
 
 from setuptools import find_packages, setup
-
-long_description = ""
-
-if "sdist" in sys.argv:
-    with open("README.rst") as f:
-        long_description = f.read()
-
 
 setup(
     name="slider",
@@ -17,7 +10,8 @@ setup(
     author="Joe Jevnik",
     author_email="joejev@gmail.com",
     packages=find_packages(),
-    long_description=long_description,
+    long_description=Path(__file__).with_name("README.md").read_text(encoding="utf-8"),
+    long_description_content_type="text/markdown",
     license="LGPLv3+",
     classifiers=[
         "Development Status :: 3 - Alpha",
